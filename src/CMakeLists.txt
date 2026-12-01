@@ -232,6 +232,59 @@ if (WIN32)
     target_link_libraries(OrcaSlicer_app_gui PRIVATE boost_headeronly)
 endif ()
 
+# The updater helper: a tiny separate GUI binary that outlives the application,
+# downloads and verifies the new build and hands it to the per-platform install.
+# Deliberately built from its own sources only, so it never pulls the Plater or
+# the main application's GUI headers.
+if (SLIC3R_GUI AND WIN32)
+    set(UPDATER_HELPER_SOURCES
+        slic3r/UpdateHelper/main.cpp
+        slic3r/UpdateHelper/UpdateHelperFrame.cpp
+        slic3r/UpdateHelper/UpdateHelperFrame.hpp
+        slic3r/UpdateHelper/HttpDownloader.cpp
+        slic3r/UpdateHelper/HttpDownloader.hpp
+        slic3r/UpdateHelper/InstallApply.cpp
+        slic3r/UpdateHelper/InstallApply.hpp
+        slic3r/UpdateHelper/InstallDecision.hpp
+        slic3r/UpdateHelper/InstallPlatform.hpp
+        slic3r/UpdateHelper/apply_windows.cpp
+    )
+
+    add_executable(OrcaSlicerUpdater WIN32 ${UPDATER_HELPER_SOURCES})
+
+    target_include_directories(OrcaSlicerUpdater PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    if (wxWidgets_INCLUDE_DIRS)
+        target_include_directories(OrcaSlicerUpdater PRIVATE ${wxWidgets_INCLUDE_DIRS})
+    endif ()
+    # Mirror libslic3r_gui: wxWidgets' own build flags must match the static
+    # widget libraries we link, or wx's assertion helpers go missing.
+    target_compile_definitions(OrcaSlicerUpdater PRIVATE ${wxWidgets_DEFINITIONS}
+        $<$<CONFIG:Debug>:${wxWidgets_DEFINITIONS_DEBUG}>)
+    if (SLIC3R_STATIC)
+        target_compile_definitions(OrcaSlicerUpdater PRIVATE -DwxDEBUG_LEVEL=0)
+    endif ()
+
+    # The publisher the downloaded artifact must be signed by: the Authenticode signer's
+    # display name. Empty disables the check with a warning, which is what a local build
+    # wants; version.inc refuses to configure with ORCA_RELEASE_BUILD=ON and an empty
+    # pin, so a build that ships installers always carries one.
+    target_compile_definitions(OrcaSlicerUpdater PRIVATE
+        "ORCA_UPDATER_PUBLISHER=\"${ORCA_UPDATER_PUBLISHER}\"")
+
+    target_link_libraries(OrcaSlicerUpdater libslic3r boost_headeronly cereal::cereal ${wxWidgets_LIBRARIES} libcurl OpenSSL::SSL OpenSSL::Crypto)
+    if (WIN32)
+        # libcurl's peer.c calls if_nametoindex, which lives in iphlpapi.
+        target_link_libraries(OrcaSlicerUpdater iphlpapi)
+    endif ()
+    if (TARGET Threads::Threads)
+        target_link_libraries(OrcaSlicerUpdater Threads::Threads)
+    endif ()
+
+    # `just build` builds only OrcaSlicer, and the update flow is useless without
+    # the helper next to it.
+    add_dependencies(OrcaSlicer OrcaSlicerUpdater)
+endif ()
+
 # Link the resources dir to where Slic3r GUI expects it
 set(output_dlls_Release "")
 set(output_dlls_Debug "")
@@ -351,6 +404,17 @@ else ()
         set(MACOSX_BUNDLE_ICON_FILE Icon.icns)
         set(MACOSX_BUNDLE_BUNDLE_NAME "OrcaSlicer")
         set(MACOSX_BUNDLE_SHORT_VERSION_STRING ${SoftFever_VERSION})
+        # Sparkle orders updates by CFBundleVersion, so it has to differ between builds
+        # and grow over time. The build timestamp is already required of a release; its
+        # digits alone keep it an integer, e.g. 2026-11-30T12:34:56Z -> 20261130123456.
+        if (ORCA_BUILD_TIMESTAMP)
+            string(REGEX REPLACE "[^0-9]" "" _orca_bundle_version "${ORCA_BUILD_TIMESTAMP}")
+            set(MACOSX_BUNDLE_BUNDLE_VERSION "${_orca_bundle_version}")
+        else ()
+            # A developer build has nothing to order by, and an empty CFBundleVersion is
+            # not a value LaunchServices or Sparkle will read.
+            set(MACOSX_BUNDLE_BUNDLE_VERSION "0")
+        endif ()
         set(MACOSX_BUNDLE_COPYRIGHT "Copyright(C) 2022-2024 Li Jiang All Rights Reserved")
         if (XCODE)
             # Xcode's CodeSign phase fails on the bundled Python runtime's dotted
@@ -396,6 +460,11 @@ message(STATUS "libslic3r-CMAKE_BUILD_TYPE: ${build_type}")
 message(STATUS "CMAKE_CURRENT_BINARY_DIR: ${CMAKE_CURRENT_BINARY_DIR}")
 if (WIN32)
     install(TARGETS OrcaSlicer RUNTIME DESTINATION ".")
+    # The runtime looks for the updater at <exe dir>/updater and copies that whole
+    # folder, so the helper travels with the libraries it needs.
+    if (TARGET OrcaSlicerUpdater)
+        install(TARGETS OrcaSlicerUpdater RUNTIME DESTINATION "updater")
+    endif ()
     if (MSVC)
         install(TARGETS OrcaSlicer_app_gui RUNTIME DESTINATION ".")
     endif ()
