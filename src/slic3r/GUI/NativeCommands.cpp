@@ -523,6 +523,18 @@ AppActionRunResult MenuItems::export_sliced_file(bool all_plates)
     return AppActionRunResult{AppActionRunResult::Level::Succeeded};
 }
 
+AppActionRunResult MenuItems::publish_3mf()
+{
+    MainFrame* mf     = wxGetApp().mainframe;
+    Plater*    plater = wxGetApp().plater();
+    if (mf == nullptr || plater == nullptr)
+        return AppActionRunResult{};
+    if (plater->model().objects.empty())
+        return AppActionRunResult{AppActionRunResult::Level::Info, _L("Add a model to the plate first."), false};
+    mf->publish_project();
+    return AppActionRunResult{AppActionRunResult::Level::Succeeded};
+}
+
 AppActionRunResult MenuItems::calib(CalibKind kind) { return calib_command(kind); }
 
 // ---- Object ----

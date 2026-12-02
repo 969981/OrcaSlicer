@@ -31,6 +31,8 @@ AppActionRunResult export_stl();
 AppActionRunResult export_3mf();
 // The current plate's sliced file, or with `all_plates` every plate's in one file.
 AppActionRunResult export_sliced_file(bool all_plates);
+// The Publish Settings dialog, which then writes a .3mf with the settings it is given; a project with no objects is refused.
+AppActionRunResult publish_3mf();
 // Every object as its own STL file, into the folder a dialog asks for; a project with no objects is refused.
 AppActionRunResult export_stl_multi();
 AppActionRunResult export_drc_single();

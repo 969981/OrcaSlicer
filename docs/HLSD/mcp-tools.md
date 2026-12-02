@@ -122,7 +122,7 @@ schema's conditional parts as sentences, and says whether other arguments are ac
 | `project_import` | Add the models of files, or of a ZIP archive's entries, to the project, in one undo step | `paths`; `archive`, `entries` |
 | `project_new` | Start a new, empty project | `discard_changes`; `preset_changes`: keep, discard |
 | `project_save` | Save the project to its file, or as a .3mf at a path, which becomes its file | `path`, `overwrite`; `save_as` |
-| `project_export` | Write a plate's G-code, a sliced 3MF, a 3MF, the objects as STL or Draco, or the shown toolpaths as OBJ | `format`: gcode, sliced_3mf, 3mf, stl, drc, toolpaths_obj; `path`, `overwrite`; `plates`; `per_object`, `objects` |
+| `project_export` | Write a plate's G-code, a sliced 3MF, a 3MF, the objects as STL or Draco, the shown toolpaths as OBJ, or a 3MF published with the settings a person picks | `format`: gcode, sliced_3mf, 3mf, stl, drc, toolpaths_obj; `path`, `overwrite`; `plates`; `per_object`, `objects`; `publish` |
 | `project_get_settings` | The project's own settings for its plates: the plate type, prime tower positions and filament grouping (read only: every plate carries its own, which `plate_set_settings` sets, so a project-wide one would change no slice) | `keys`, `include_meta` |
 | `project_set_settings` | Change those settings as their controls write them | `values` |
 
@@ -637,7 +637,7 @@ and opens nothing.** A command's own action is `{}`.
 | `project_import {}`, `project_import {archive: true}` | a file dialog; the archive, then its file list | `paths`, and `entries` for an archive |
 | `project_new {}` | the unsaved changes question | `discard_changes`, `preset_changes`, or `silent: true` |
 | `project_save {}`, `project_save {save_as: true}` | a file, when the project has none; always | `path` |
-| `project_export {format}`, also with `plates: "all"` or `per_object: true` | a file or folder dialog | `path` |
+| `project_export {format}`, also with `plates: "all"` or `per_object: true`; `project_export {publish: true}` | a file or folder dialog; the Publish Settings dialog | `path` |
 | `object_add_primitive {shape}` | the size, in the Primitive size dialog | `size`, or `silent: true` for the built-in size |
 | `object_rename {}`, `plate_rename {}` | the name | `name` |
 | `object_set_instances {}` | the count | `count` or `delta` |
@@ -757,7 +757,7 @@ under the command's key (`undo`, `redo`, `plate_add`, `plate_delete`, `plate_dup
 | `project_import` | Import 3MF/STL/STEP/SVG/OBJ/AMF `{}`; Import ZIP Archive `{"archive": true}` |
 | `project_new` | New Project `{}` |
 | `project_save` | Save Project `{}`; Save Project As `{"save_as": true}` |
-| `project_export` | Export G-code `{"format": "gcode"}`; Export Sliced File `{"format": "sliced_3mf"}`; Export All Sliced Files `{"format": "sliced_3mf", "plates": "all"}`; Export 3MF `{"format": "3mf"}`; Export STL `{"format": "stl"}`; Export All Objects as STLs `{"format": "stl", "per_object": true}`; Export All Objects as DRC (one file) `{"format": "drc"}`; Export All Objects as DRCs `{"format": "drc", "per_object": true}`; Export Toolpaths as OBJ `{"format": "toolpaths_obj"}` |
+| `project_export` | Export G-code `{"format": "gcode"}`; Export Sliced File `{"format": "sliced_3mf"}`; Export All Sliced Files `{"format": "sliced_3mf", "plates": "all"}`; Export 3MF `{"format": "3mf"}`; Export STL `{"format": "stl"}`; Export All Objects as STLs `{"format": "stl", "per_object": true}`; Export All Objects as DRC (one file) `{"format": "drc"}`; Export All Objects as DRCs `{"format": "drc", "per_object": true}`; Export Toolpaths as OBJ `{"format": "toolpaths_obj"}`; Publish 3MF `{"publish": true}` |
 | `object_select` | Select All Objects `{"all": true}`; Deselect All `{"none": true}` |
 | `object_add_primitive` | Cube `{"shape": "cube"}`; Cylinder `{"shape": "cylinder"}`; Sphere `{"shape": "sphere"}`; Cone `{"shape": "cone"}`; Disc `{"shape": "disc"}`; Torus `{"shape": "torus"}` |
 | `object_add_handy_model` | Orca Cube `{"model": "orca_cube"}`; OrcaSliced Combo `{"model": "orcasliced_combo"}`; Orca Badge `{"model": "orca_badge"}`; Orca Tolerance Test `{"model": "orca_tolerance_test"}`; 3DBenchy `{"model": "3dbenchy"}`; Cali Cat `{"model": "cali_cat"}`; Autodesk FDM Test `{"model": "autodesk_fdm_test"}`; Voron Cube `{"model": "voron_cube"}`; Stanford Bunny `{"model": "stanford_bunny"}`; Orca String Hell `{"model": "orca_string_hell"}` |
