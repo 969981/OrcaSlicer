@@ -238,6 +238,7 @@ private:
 
     void init();
     bool valid_instance(int obj_id, int instance_id) const;
+    void append_layer_event_filaments(std::vector<int> &filaments, int count, const DynamicPrintConfig &global_config) const;
     void generate_print_polygon(ExPolygon &print_polygon);
     void generate_exclude_polygon(ExPolygon &exclude_polygon);
     void generate_logo_polygon(ExPolygon &logo_polygon);
@@ -389,6 +390,7 @@ public:
 
     bool has_spiral_mode_config() const;
     bool get_spiral_vase_mode() const;
+    bool clear_instance_tool_changes();
     void set_spiral_vase_mode(bool spiral_mode, bool as_global);
 
     std::string get_imex_mode() const;
