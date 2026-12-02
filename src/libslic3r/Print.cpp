@@ -430,7 +430,12 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         "filament_notes",
         "process_notes",
         "printer_notes",
-        "use_3mf"
+        "use_3mf",
+        // Spiral vase post-processing (global print settings).
+        "spiral_mode_smooth",
+        "spiral_mode_max_xy_smoothing",
+        "spiral_starting_flow_ratio",
+        "spiral_finishing_flow_ratio",
     };
 
     static std::unordered_set<std::string> steps_ignore;
@@ -502,7 +507,8 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
             // Belt printer transform options change the mesh geometry before slicing.
             || opt_key == "belt_printer"
             || opt_key == "belt_slice_rotation"
-            || opt_key == "belt_slice_rotation_angle") {
+            || opt_key == "belt_slice_rotation_angle"
+            || opt_key == "range_spiral_mode") {
             osteps.emplace_back(posSlice);
         } else if (
                opt_key == "belt_support_floor_offset") {
@@ -2051,6 +2057,32 @@ StringObjectException Print::check_multi_filament_valid(const Print& print)
     return ret;
 }
 
+// Height-range spiral vase: the regions of one spiral band are printed as a single continuous wall,
+// so they must be perimeter compatible. Global spiral vase mode is validated in Print::validate().
+static StringObjectException validate_range_spiral_vase_regions(const Print &print)
+{
+    for (const PrintObject *object : print.objects()) {
+        const PrintObjectRegions *shared_regions = object->shared_regions();
+        if (shared_regions == nullptr)
+            continue;
+        for (const PrintObjectRegions::LayerRangeRegions &layer_range : shared_regions->layer_ranges) {
+            if (!dynamic_config_range_spiral_mode(layer_range.config))
+                continue;
+            const PrintRegion *reference = nullptr;
+            for (const PrintObjectRegions::VolumeRegion &volume_region : layer_range.volume_regions) {
+                const PrintRegion *region = volume_region.region;
+                if (region == nullptr)
+                    continue;
+                if (reference == nullptr)
+                    reference = region;
+                else if (!Layer::is_perimeter_compatible(print, *reference, *region))
+                    return { L("Spiral (vase) mode does not work when an object contains more than one material."), nullptr, "range_spiral_mode" };
+            }
+        }
+    }
+    return {};
+}
+
 // Precondition: Print::validate() requires the Print::apply() to be called its invocation.
 //BBS: refine seq-print validation logic
 // The exception's own message is just "Errors"; the detail is in the per-object errors,
@@ -2557,17 +2589,18 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             warn(L("A prime tower is required for clumping detection; otherwise, there may be flaws on the model."), "enable_prime_tower");
     }
 
-    if (m_config.spiral_mode) {
+    if (this->has_spiral_mode()) {
         size_t total_copies_count = 0;
         for (const PrintObject* object : m_objects)
             total_copies_count += object->instances().size();
+        const char *spiral_opt_key = m_config.spiral_mode ? "spiral_mode" : "range_spiral_mode";
         // #4043
         if (total_copies_count > 1 && m_config.print_sequence != PrintSequence::ByObject)
-            return {L("Please select \"By object\" print sequence to print multiple objects in spiral vase mode."), nullptr, "spiral_mode"};
+            return {L("Please select \"By object\" print sequence to print multiple objects in spiral vase mode."), nullptr, spiral_opt_key};
         // A mixed (virtual) filament always resolves to multiple physical components, which
         // spiral vase cannot print.
         const auto &is_mixed = m_config.filament_is_mixed.values;
-        for (const PrintObject *object : m_objects) {
+        if (m_config.spiral_mode) for (const PrintObject *object : m_objects) {
             auto used_filament_ids = object->object_extruders();
             // Painted all over, the object prints only its painted filaments, unless the segmented region
             // max width or interlocking depth limits the paint to a band and fills the rest with its own filament.
@@ -2610,6 +2643,9 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                 }
             }
         }
+        if (!m_config.spiral_mode)
+            if (StringObjectException err = validate_range_spiral_vase_regions(*this); !err.string.empty())
+                return err;
     }
 
     for (const PrintObject *object : m_objects)
@@ -3354,6 +3390,21 @@ bool Print::has_support_material() const
     for (const PrintObject *object : m_objects)
         if (object->has_support_material())
             return true;
+    return false;
+}
+
+bool Print::has_spiral_mode() const
+{
+    if (m_config.spiral_mode)
+        return true;
+    for (const PrintObject *object : m_objects) {
+        const PrintObjectRegions *shared_regions = object->shared_regions();
+        if (shared_regions == nullptr)
+            continue;
+        for (const PrintObjectRegions::LayerRangeRegions &layer_range : shared_regions->layer_ranges)
+            if (dynamic_config_range_spiral_mode(layer_range.config))
+                return true;
+    }
     return false;
 }
 
